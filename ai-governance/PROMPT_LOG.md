@@ -21,3 +21,14 @@ We used an AI assistant (Claude) during the project. Below are the main prompts 
 - **Prompt:** "Why only 18 features? Do we need all 21?"
 - **What the AI suggested:** remove Mean and Mode (very correlated with Median) and DS (almost always 0).
 - **What we checked:** correlations of 0.89 to 0.95 on the heatmap, DS is non-zero for only 7 exams, and the logistic regression gives almost the same results with 18 and 21 features (macro-F1 0.792 vs 0.779).
+
+## 5. Model development and experiments (week 3)
+- **Prompt (Laureline, ChatGPT; reformulated):** "Help me complete Week 3 using our Week 2 notebook, project specification and LAB 6. Use GridSearchCV and ensemble learning to improve the models. Keep the same stratified split, use 5-fold cross-validation and avoid data leakage by keeping preprocessing and feature selection inside the pipelines. Compare macro-F1 and pathological recall (target: 85%) without using the test set."
+- **What the AI suggested:** optimize logistic regression, kNN, SVM, decision tree and random forest, then compare them with Bagging SVM, Bagging Decision Tree and a hybrid Soft VotingClassifier.
+- **What we checked:** we ran the Week 3 notebook in Colab and checked the results. We also asked the AI whether the hybrid Soft VotingClassifier was part of LAB 6 and checked that it was included in Exercise 3, page 4. The earlier manual feature selection and the reuse of validation folds for tuning and comparison remain methodological points to audit (see AI_AUDIT.md).
+
+## 6. Model comparison and selection (week 3)
+- **Prompt (Laureline, ChatGPT; reformulated):** "Explain the difference between Train Macro-F1 and Macro-F1, and help me choose a model for Week 4 using the validation results and our 85% pathological recall target."
+- **What the AI suggested:** compare training and validation macro-F1 to identify possible overfitting, and select the model with the highest validation macro-F1 among those meeting the recall target.
+- **What we checked:** we ran the selection code and obtained Random Forest as the provisional candidate, with 93.49% accuracy, 0.889 macro-F1, 91.43% pathological recall and 91.05% pathological precision. The macro-F1 improvement over the reference baseline was 0.096. Both objectives were met in cross-validation, but the final performance still needs to be evaluated on the test set in Week 4.
+
