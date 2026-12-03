@@ -17,6 +17,16 @@ Cases where the AI gave us something wrong, how we saw it and what we changed.
 - **How we saw it:** the cell gave a TypeError with the matplotlib version in Colab.
 - **What we changed:** we used seaborn boxplots (sns.boxplot) instead.
 
+## 4. Feature selection before the train/test split 
+- **What the AI did:** it reused the 18 features selected in Week 2 using statistics from the full dataset.
+- **How we saw it:** the correlation matrix and the number of zero values in DS were calculated before the split. The test data therefore influenced the choice of features.
+- **What we need to change:** use all 21 features at the start and perform feature selection inside the pipeline during cross-validation. We still need to rerun the models and compare the results.
+
+## 5. Number of selected features 
+- **What the AI did:** the results table counts the input columns as the number of features, even when feature selection is used.
+- **How we saw it:** the code uses X_data.shape[1], which does not count the features retained by SelectKBest, RFE or L1 selection.
+- **What we need to change:** rename the column to Input features and report the number of selected features separately. This has not been tested yet.
+
 ## Things we checked and that were correct
 - CLASS is removed: it contains patterns like FS and SUSP that directly give the NSP class, so keeping it would be leakage.
 - The StandardScaler is inside the Pipeline, so it is fitted only on the training folds during cross-validation.
