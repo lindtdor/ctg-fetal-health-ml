@@ -1,6 +1,6 @@
 # Prompt log
 
-We used an AI assistant (Claude) during the project. Below are the main prompts (translated from French) and what we did with the answers.
+We used AI assistants (Claude and ChatGPT) during the project. Below are the main prompts (translated from French) and what we did with the answers.
 
 ## 1. Choice of the dataset (week 1)
 - **Prompt:** "We need a supervised ML project linked to MedTech & Health. The data must be labelled with no missing values. Can you propose some datasets?"
@@ -32,3 +32,7 @@ We used an AI assistant (Claude) during the project. Below are the main prompts 
 - **What the AI suggested:** compare training and validation macro-F1 to identify possible overfitting, and select the model with the highest validation macro-F1 among those meeting the recall target.
 - **What we checked:** we ran the selection code and obtained Random Forest as the provisional candidate, with 93.49% accuracy, 0.889 macro-F1, 91.43% pathological recall and 91.05% pathological precision. The macro-F1 improvement over the reference baseline was 0.096. Both objectives were met in cross-validation, but the final performance still needs to be evaluated on the test set in Week 4.
 
+## 7. Neural network, final evaluation and slides (week 4)
+- **Prompt (Linda, Claude; translated):** "Laureline's week 3 is done. What is missing for the project? Help us add one algorithm outside the course with a scientific paper, evaluate the selected model on the test set, and make a first draft of the slides, in a simple way."
+- **What the AI suggested:** a neural network (MLP) tuned with GridSearchCV on the same folds, with two references (Rumelhart et al., 1986; Grinsztajn et al., 2022), then one final evaluation of the random forest, the MLP and the baseline on the test set, and a check of the feature choice on the train set only. It also made a first draft of the slides.
+- **What we checked:** we ran the whole notebook in Colab and compared every number in the slides with the notebook outputs (random forest on the test set: macro-F1 0.881, pathological recall 0.914). We checked that the two papers exist. The check on the train set gave the same correlations (0.90 to 0.95) and the same 7 non-zero DS values, so the feature choice is still valid (see AI_AUDIT.md, case 4).
