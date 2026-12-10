@@ -17,19 +17,24 @@ Cases where the AI gave us something wrong, how we saw it and what we changed.
 - **How we saw it:** the cell gave a TypeError with the matplotlib version in Colab.
 - **What we changed:** we used seaborn boxplots (sns.boxplot) instead.
 
-## 4. Feature selection before the train/test split 
-- **What the AI did:** it reused the 18 features selected in Week 2 using statistics from the full dataset.
-- **How we saw it:** the correlation matrix and the number of zero values in DS were calculated before the split. The test data therefore influenced the choice of features.
-- **What we need to change:** use all 21 features at the start and perform feature selection inside the pipeline during cross-validation. We still need to rerun the models and compare the results.
+## 4. Feature selection before the train/test split
+- **What the AI did:** it reused the 18 features chosen in week 2 with statistics computed on the full dataset (correlations and number of non-zero DS values).
+- **How we saw it:** these statistics were calculated before the split, so the test exams were used to choose the features.
+- **What we changed:** in week 4 we computed the same statistics on the train set only (cell just before section 15). Mean, Mode and Median are still correlated at 0.90 to 0.95, and the 7 non-zero DS values are all in the train set. We would make the same choice, so this has no effect on our results.
 
-## 5. Number of selected features 
+## 5. Number of selected features
 - **What the AI did:** the results table counts the input columns as the number of features, even when feature selection is used.
-- **How we saw it:** the code uses X_data.shape[1], which does not count the features retained by SelectKBest, RFE or L1 selection.
-- **What we need to change:** rename the column to Input features and report the number of selected features separately. This has not been tested yet.
+- **How we saw it:** the code uses X_data.shape[1], which does not count the features kept by SelectKBest, RFE or L1 selection.
+- **What we changed:** we kept the table but the Features column means the number of input columns (18 or 21). The number of selected features is printed separately in section 11 (SelectKBest 16, RFE 16, L1 14).
+
+## 6. Same folds to tune and to compare the models
+- **What the AI did:** the same 5 folds were used to choose the hyperparameters (GridSearchCV) and to compare the models.
+- **How we saw it:** GridSearchCV keeps the best setting on these folds, so this score is a bit too good.
+- **What we changed:** we kept the test set untouched until the end and used it only once in week 4. The random forest has 0.889 macro-F1 in cross-validation and 0.881 on the test set, so the difference is small. A nested cross-validation would fix it completely, but it takes a lot more time.
 
 ## Things we checked and that were correct
 - CLASS is removed: it contains patterns like FS and SUSP that directly give the NSP class, so keeping it would be leakage.
 - The StandardScaler is inside the Pipeline, so it is fitted only on the training folds during cross-validation.
 - The train/test split is stratified, so the 3 classes keep the same proportions.
-- The test set is not used yet. All baseline results come from 5-fold cross-validation on the train set.
+- The test set was used only once, at the end (week 4). All the model choices were made with 5-fold cross-validation on the train set.
 - We do not use accuracy alone because the classes are imbalanced.
