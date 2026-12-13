@@ -25,7 +25,12 @@ We don't use the CLASS column because it gives the answer (leakage).
     │   ├── CTG_week2_data_analysis_baseline.ipynb
     │   ├── CTG_week2+3_Model_development_experiments.ipynb
     │   └── CTG_week2-4_final.ipynb   (final notebook, weeks 2 to 4)
+    ├── report/
+    │   ├── Report_Group_ING_HECKEL_JOUSSET.pdf
+    │   ├── main.tex   (LaTeX source)
+    │   └── figures/
     └── ai-governance/
+        ├── CONTRIBUTIONS.md
         ├── PROMPT_LOG.md
         └── AI_AUDIT.md
 
@@ -70,8 +75,11 @@ The random forest finds 32 of the 35 pathological exams. 2 are predicted normal,
 - the same folds were used to tune and to compare the models, so the CV scores are a bit optimistic (random forest: 0.889 in CV, 0.881 on the test set)
 - all the data comes from one source (University of Porto)
 
+## Report
+The final report is in report/ (written in LaTeX): report/Report_Group_ING_HECKEL_JOUSSET.pdf
+
 ## Team
-Linda: weeks 2 and 4 (notebook and GitHub). Laureline: week 3 (models and ensembles). Lutèce: presentation and review.
+Week 1: all together. Week 2: Linda (data and baseline). Week 3: Laureline (models and ensembles). Week 4: Lutèce (neural network and final evaluation). We all reviewed each other's work. Details in ai-governance/CONTRIBUTIONS.md.
 
 Our AI use is described in the ai-governance folder.
 
