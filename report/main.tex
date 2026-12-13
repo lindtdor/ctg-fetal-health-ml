@@ -291,6 +291,8 @@ MLP neural network & 0.927 & 0.864 & 0.836 & 0.857 & 0.909 \\
 
 The random forest is the best model on every metric. Its macro-F1 is 0.881 on the test set and 0.889 in cross-validation, and its pathological recall is 0.914 in both cases. These values are very close, so our cross-validation estimate was reliable and the model does not overfit too much. Compared to the baseline, the macro-F1 improves by about 0.10, and the recall target of 85\% is reached on new data.
 
+The MLP is close (0.864). With a bootstrap on the test set (2,000 resamples), the 95\% interval of the macro-F1 gap between the random forest and the MLP is about $-0.03$ to $+0.07$. It includes 0, so the test set alone cannot separate the two models. We keep the random forest because it was chosen before the test, with cross-validation, and it stays above the MLP for all the seeds we tried (MLP between 0.844 and 0.864 with seeds 0 to 9, random forest 0.889).
+
 \paragraph{Errors of the model.} Figure~\ref{fig:cm} shows the confusion matrix of the random forest on the test set.
 \begin{itemize}
   \item 32 of the 35 pathological exams are found (recall 0.91). But 2 pathological exams are predicted normal: this is the most serious error, because the doctor would not be alerted.
@@ -321,11 +323,11 @@ The random forest predicts one exam in about 0.07 ms and the saved model is abou
 \section{Discussion and conclusion}
 
 \subsection{Conclusion}
-We wanted a model that helps doctors to detect babies in danger from the CTG. Our random forest finds 91\% of the pathological cases on new data, with a macro-F1 of 0.881, much better than the baseline (0.784). Both objectives fixed in week 1 are reached. The neural network (MLP), our algorithm outside the course, works well (macro-F1 0.864) but does not beat the random forest and overfits more, which agrees with Grinsztajn et al. \cite{grinsztajn2022} for small tabular data.
+We wanted a model that helps doctors to detect babies in danger from the CTG. Our random forest finds 91\% of the pathological cases on new data, with a macro-F1 of 0.881, much better than the baseline (0.784). Both objectives fixed in week 1 are reached. The neural network (MLP), our algorithm outside the course, works well (macro-F1 0.864) but stays below the random forest in cross-validation and overfits more. This goes in the same direction as Grinsztajn et al. \cite{grinsztajn2022} for small tabular data, but on the test set alone the gap is too small to be sure.
 
 \subsection{Limitations}
 \begin{itemize}
-  \item Small test set: there are only 35 pathological exams in the test set, so one error changes the recall by about 3\%.
+  \item Small test set: there are only 35 pathological exams in the test set, so one error changes the recall by about 3\%, and the gap between two models on the test set is uncertain.
   \item Methodological points: the 18 features were first chosen on the whole dataset (we checked in week 4 that the choice is the same with the train set only), and the same folds were used to tune and to compare the models, so the cross-validation scores are a bit optimistic. The small difference with the test set (0.889 vs 0.881) shows that this effect is small. A nested cross-validation would fix it completely.
   \item One data source: all the exams come from the same source (University of Porto). The model must be tested on data from other hospitals before any real use.
   \item Label noise: the labels are expert opinions and some identical exams have different labels.
@@ -341,7 +343,7 @@ We wanted a model that helps doctors to detect babies in danger from the CTG. Ou
 \end{itemize}
 
 \section{Use of AI}
-We used AI assistants (Claude and ChatGPT) as helpers, as allowed by the project rules, and we declared it in the folder \texttt{ai-governance/} of our repository. \texttt{PROMPT\_LOG.md} lists the main prompts (choice of the dataset, metrics, code, feature choice, model selection, neural network and final evaluation) and what we checked each time. \texttt{AI\_AUDIT.md} lists 6 problems that we found in the AI answers and how we fixed them, for example the duplicates removed before dropping \texttt{CLASS} (2 duplicates were missed), comments that did not match the outputs, a code that crashed, and the feature choice done before the split. Every number in this report was run and checked in Google Colab and compared with the notebook outputs.
+We used AI assistants (Claude and ChatGPT) as helpers, as allowed by the project rules, and we declared it in the folder \texttt{ai-governance/} of our repository. \texttt{PROMPT\_LOG.md} lists the main prompts (choice of the dataset, metrics, code, feature choice, model selection, neural network and final evaluation) and what we checked each time. \texttt{AI\_AUDIT.md} lists 7 problems that we found in the AI answers and how we fixed them, for example the duplicates removed before dropping \texttt{CLASS} (2 duplicates were missed), comments that did not match the outputs, a code that crashed, the feature choice done before the split, and a conclusion about the MLP that was too strong. Every number in this report was run and checked in Google Colab and compared with the notebook outputs.
 
 \section{Reproducibility and team organisation}
 All the code is in our GitHub repository (link on the first page). The final notebook is \path{notebooks/CTG_week2-4_final.ipynb}: it can be opened in Google Colab and run from the beginning to the end (about 10 minutes). The data is downloaded with \texttt{ucimlrepo}, the clean dataset is in \texttt{data/}, and the packages are listed in \texttt{requirements.txt}. We fixed \texttt{random\_state = 42} everywhere, so the results are the same at each run.
