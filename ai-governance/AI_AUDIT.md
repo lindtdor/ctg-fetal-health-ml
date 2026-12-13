@@ -38,6 +38,12 @@ Cases where the AI gave us something wrong, who found it, how we saw it and what
 - **How we saw it:** GridSearchCV keeps the best setting on these folds, so this score is a bit too good.
 - **What we changed:** we kept the test set untouched until the end and used it only once in week 4. The random forest has 0.889 macro-F1 in cross-validation and 0.881 on the test set, so the difference is small. A nested cross-validation would fix it completely, but it takes a lot more time.
 
+## 7. Conclusion too strong about the neural network
+- **Found by:** Lutèce (review of week 4 with Claude, checked in Colab)
+- **What the AI did:** the week 4 work done with AI concluded that the MLP does not beat the random forest on the test set and that this agrees with Grinsztajn et al. (2022), from one test set and one random seed.
+- **How we saw it:** the gap is only 0.017 in macro-F1 and 2 pathological exams (32 vs 30 out of 35). The 95% bootstrap interval of the gap (about -0.03 to +0.07) includes 0.
+- **What we changed:** the results and the selected model stay the same, because the random forest was chosen with cross-validation before the test, and it stays above the MLP for all the seeds tried. The correct reading is that the test set alone cannot separate the two models.
+
 ## Things we checked and that were correct
 - CLASS is removed: it contains patterns like FS and SUSP that directly give the NSP class, so keeping it would be leakage.
 - The StandardScaler is inside the Pipeline, so it is fitted only on the training folds during cross-validation.
