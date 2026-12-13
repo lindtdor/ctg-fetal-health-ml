@@ -1,0 +1,379 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\setlist{itemsep=2pt, topsep=4pt}
+\graphicspath{{figures/}}
+
+\title{\textbf{Fetal health classification from cardiotocography (CTG) data}\\[4pt]
+\large Machine Learning project -- ESILV A4 MedTech \& Sant\'e}
+\author{Linda ING \and Lut\`ece HECKEL \and Laureline JOUSSET}
+\date{December 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{center}
+Code and data: \url{https://github.com/lindtdor/ctg-fetal-health-ml}
+\end{center}
+
+\section*{Summary}
+During labour, doctors use cardiotocography (CTG) to check the heart rate of the baby. Reading a CTG is difficult and two doctors can disagree. In this project, we built a model that predicts the fetal state (normal, suspect or pathological) from 21 features measured on the CTG. We cleaned the data, built a baseline, tested several models and ensembles, and added a neural network that we did not see in class. Our selected model is a random forest. On the test set, it reaches a macro-F1 of 0.881 (baseline: 0.784) and it finds 32 of the 35 pathological exams (recall 0.914), above our target of 85\%.
+
+\section{Business scope}
+
+\subsection{Context}
+A CTG is an exam done during pregnancy and labour. Two sensors are put on the belly of the mother: one records the fetal heart rate (FHR), the other one records the contractions of the uterus. The doctor reads these curves to see if the baby is fine or if something is wrong (for example a lack of oxygen). If a problem is seen early, the medical team can act, for example with a caesarean section.
+
+The problem is that reading a CTG is not easy. The curves are long, the patterns are complex, and two obstetricians can give a different opinion on the same exam. A tool that gives a second opinion could help the medical team, especially at night or when they are busy.
+
+\subsection{Objective of the project}
+Our goal is to predict the fetal state from the CTG in three classes:
+\begin{itemize}
+  \item \textbf{Normal}: no sign of fetal distress.
+  \item \textbf{Suspect}: the baby needs closer monitoring.
+  \item \textbf{Pathological}: there is a risk for the baby and the doctors must act.
+\end{itemize}
+The model is not meant to replace the doctor. It is a decision support tool that raises an alert.
+
+\subsection{Link with our major}
+We are in the MedTech \& Sant\'e major. This project is a typical MedTech problem: medical signals, a clinical decision, and a tool that could be used in a hospital. It also shows the limits of ML in health (imbalanced data, cost of errors, need for validation on other hospitals).
+
+\subsection{Cost of the errors}
+The errors do not have the same cost. If the model says ``normal'' for a pathological baby, the doctor may not react, which is the most serious error. If the model says ``suspect'' for a normal baby, the doctor just looks more closely (false alarm). This is why our main priority is to \textbf{not miss pathological cases}.
+
+\section{Problem formalisation and methods}
+
+\subsection{Formalisation}
+We have $n$ exams $(x_i, y_i)$ where $x_i \in \mathbb{R}^{d}$ contains the CTG features ($d = 18$ after our feature choice) and $y_i \in \{1, 2, 3\}$ is the fetal state (1 = normal, 2 = suspect, 3 = pathological). The labels were given by experts, so it is a \textbf{supervised multi-class classification} problem. We want to learn a function $f$ such that $f(x) \approx y$ on new exams.
+
+\subsection{Metrics and objectives}
+Because the classes are imbalanced (78\% normal), the accuracy alone is not a good metric: a model that always answers ``normal'' already has 78\% accuracy. For each class $c$, we use:
+\[
+\text{Recall}_c = \frac{TP_c}{TP_c + FN_c}, \qquad
+\text{Precision}_c = \frac{TP_c}{TP_c + FP_c}, \qquad
+F1_c = 2\,\frac{\text{Precision}_c \times \text{Recall}_c}{\text{Precision}_c + \text{Recall}_c}
+\]
+and we follow two main metrics:
+\begin{itemize}
+  \item \textbf{Macro-F1} $= \frac{1}{3}(F1_1 + F1_2 + F1_3)$: the three classes have the same weight, even the small ones.
+  \item \textbf{Pathological recall} ($\text{Recall}_3$): the share of pathological exams that the model finds.
+\end{itemize}
+We also report the accuracy and the balanced accuracy (mean of the recalls of the 3 classes).
+
+At the start of the project (week 1), we fixed two objectives: (1) a macro-F1 clearly above the baseline, and (2) a pathological recall of at least 85\%. We chose 85\% as a compromise: the baseline found only 75\% of the pathological cases, and 100\% is not realistic without too many false alarms.
+
+\subsection{Algorithm description}
+We used scikit-learn \cite{sklearn} for all the models.
+\begin{itemize}
+  \item \textbf{Dummy classifier}: always predicts the most frequent class (normal). It gives the minimum level.
+  \item \textbf{Logistic regression}: a linear model that gives a probability for each class. Simple, fast and easy to explain. It is our baseline.
+  \item \textbf{k-nearest neighbours (kNN)}: looks at the $k$ closest exams in the training set and takes the majority class.
+  \item \textbf{Support vector machine (SVM)}: finds a frontier with the largest margin between the classes. With an RBF kernel the frontier can be non-linear.
+  \item \textbf{Decision tree}: asks a series of simple questions on the features (for example ``ASTV $> 60$?''). Easy to read, but it overfits if it is too deep.
+  \item \textbf{Random forest} \cite{breiman2001}: many decision trees, each one trained on a bootstrap sample of the data and with a random subset of features at each split. The trees vote. It reduces the overfitting of a single tree.
+  \item \textbf{Bagging} \cite{breiman1996}: trains the same model many times on bootstrap samples and combines them by vote. We used it with the SVM and with the decision tree.
+  \item \textbf{Soft voting}: averages the predicted probabilities of several models (here the bagging SVM and the bagging tree) and takes the most probable class.
+\end{itemize}
+
+\subsection{Algorithm outside the course: neural network (MLP)}
+For the algorithm outside the course, we chose a multilayer perceptron (MLP), a simple neural network. The input features go through one or more hidden layers of neurons, and the output layer gives one probability per class. The weights are learned with backpropagation: the error at the output is sent back through the network to update the weights step by step \cite{rumelhart1986}.
+
+We chose it because neural networks are very popular, and the guidelines give them as an example. But Grinsztajn et al. \cite{grinsztajn2022} showed that on medium-sized tabular data, tree-based models such as random forests often perform better than neural networks. Our data is small (about 2,000 exams) and tabular, so we wanted to check if this is also true for the CTG.
+
+\subsection{Limitations of the methods}
+\begin{itemize}
+  \item kNN, SVM, logistic regression and the MLP depend on the scale of the features, so we must standardise the data.
+  \item A single decision tree and kNN with a small $k$ can learn the training set ``by heart'' (overfitting).
+  \item The MLP needs more data to learn well and has many hyperparameters.
+  \item The random forest is less easy to explain than a single tree or a logistic regression, and the saved model is bigger (about 3 MB).
+\end{itemize}
+
+\section{Methodology}
+
+\subsection{Data description and source}
+We use the Cardiotocography dataset from the UCI Machine Learning Repository \cite{uci_ctg}, created from the SisPorto system \cite{sisporto}. It contains 2,126 CTG exams and 21 numerical features automatically measured on the curves (Table~\ref{tab:features}). Each exam was classified by three expert obstetricians, with a consensus label. There are two labels: \texttt{NSP} (fetal state: normal, suspect, pathological), which is our target, and \texttt{CLASS} (10 morphologic patterns of the FHR). We load the data directly with the \texttt{ucimlrepo} package (id = 193).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{ll}
+\toprule
+Feature & Meaning \\
+\midrule
+LB & FHR baseline (beats per minute) \\
+AC, FM, UC & accelerations, fetal movements, uterine contractions (per second) \\
+DL, DS, DP & light, severe and prolonged decelerations (per second) \\
+ASTV, ALTV & \% of time with abnormal short-term / long-term variability \\
+MSTV, MLTV & mean value of short-term / long-term variability \\
+Width, Min, Max & width, minimum and maximum of the FHR histogram \\
+Nmax, Nzeros & number of peaks and of zeros of the histogram \\
+Mode, Mean, Median & mode, mean and median of the histogram \\
+Variance, Tendency & variance and tendency of the histogram \\
+\bottomrule
+\end{tabular}
+\caption{The 21 CTG features of the dataset. Mean, Mode and DS were removed later (Section~\ref{sec:features}).}
+\label{tab:features}
+\end{table}
+
+\subsection{Data exploration}
+
+\paragraph{Missing values.} There are no missing values in the dataset. We checked it in the notebook (\texttt{isnull().sum()} = 0 for every column).
+
+\paragraph{Leakage and duplicates.} We removed the column \texttt{CLASS}. It is another label made by the experts, and some of its patterns directly give the answer (for example \texttt{FS} for pathological, \texttt{SUSP} for suspect). Keeping it would be data leakage. Then we removed 13 duplicated rows, so 2,113 exams are left. The order is important: some rows were identical except for \texttt{CLASS}, so if we remove the duplicates first we only find 11 of them.
+
+We also noticed that 2 pairs of exams (4 rows) have exactly the same 18 features but a different \texttt{NSP} label. This shows that the labels contain a bit of noise, which is normal because even experts do not always agree.
+
+\paragraph{Imbalanced data.} The classes are strongly imbalanced (Figure~\ref{fig:classes}): 1,646 normal (77.9\%), 292 suspect (13.8\%) and only 175 pathological exams (8.3\%). We took this into account in three ways: a stratified split, the choice of metrics (macro-F1 and pathological recall), and the option \texttt{class\_weight = "balanced"} for some models.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.62\textwidth]{classes.png}
+\caption{Number of exams per class after cleaning.}
+\label{fig:classes}
+\end{figure}
+
+\paragraph{Outliers.} The histograms and boxplots show long tails for some features (Figure~\ref{fig:boxplots}). For example, ALTV has many high values for normal exams, and DP is 0 for 92\% of the exams, with a few high values. We did \textbf{not} remove these values: they are real measurements, and the extreme values are often the rare suspect or pathological cases that we want to detect. Tree-based models are not very sensitive to outliers, and for the other models the data is standardised.
+
+\paragraph{Features vs fetal state.} Some features change a lot with the class (Figure~\ref{fig:boxplots}). Pathological and suspect exams have more abnormal short-term variability (ASTV) and long-term variability (ALTV), and fewer accelerations (AC) than normal exams. Doctors also look at these signs on a CTG.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{boxplots.png}
+\caption{Boxplots of three features by fetal state (2,113 exams).}
+\label{fig:boxplots}
+\end{figure}
+
+\paragraph{Correlations.} The correlation matrix shows some strong correlations: Mean, Mode and Median are correlated between 0.89 and 0.95, and Width and Min have a correlation of $-0.90$.
+
+\subsection{Feature choice}\label{sec:features}
+We kept 18 features out of 21. We removed Mean and Mode because they give almost the same information as Median, and DS (severe decelerations) because it is non-zero for only 7 exams. With a logistic regression, the results are almost the same with 18 and 21 features (macro-F1 0.792 vs 0.779), so we kept the simpler version. The clean data is saved in \texttt{data/ctg\_clean.csv}.
+
+These statistics were first computed on the whole dataset, before the split. In week 4 we computed them again on the training set only: the correlations are still between 0.90 and 0.95 and the 7 non-zero DS values are all in the training set. So the choice is the same and the test set did not influence it.
+
+\subsection{Data splitting for train/test}
+We split the data into 80\% train (1,690 exams) and 20\% test (423 exams), with \texttt{stratify = y} and \texttt{random\_state = 42}. The stratification keeps the same class proportions in both sets (train: 1,316 / 234 / 140; test: 330 / 58 / 35).
+
+The test set was locked until week 4 and used only once, for the final evaluation. All the model choices were made with a 5-fold stratified cross-validation on the train set (\texttt{StratifiedKFold}, \texttt{shuffle = True}, \texttt{random\_state = 42}): the train set is cut into 5 parts, the model is trained on 4 parts and evaluated on the last one, 5 times, and we take the mean score. The same 5 folds are used for all the models, so the comparison is fair.
+
+\subsection{Algorithm implementation and hyperparameters}
+For the models that need scaled data (logistic regression, kNN, SVM, MLP), we used a \texttt{Pipeline} with a \texttt{StandardScaler} followed by the model. In this way the scaler is fitted only on the training folds of each cross-validation step, so there is no leakage between the folds.
+
+The hyperparameters were tuned with \texttt{GridSearchCV} on the same 5 folds, with the macro-F1 as the score to maximise. We wrote one function (\texttt{tune}) that runs the same search for every model and saves all the scores, like a small AutoML pipeline. Table~\ref{tab:hyper} gives the searched hyperparameters and the best values.
+
+\begin{table}[H]
+\centering
+\small
+\renewcommand{\arraystretch}{1.15}
+\begin{tabular}{l>{\raggedright\arraybackslash}p{5.3cm}>{\raggedright\arraybackslash}p{5.6cm}}
+\toprule
+Model & Searched hyperparameters (number of combinations) & Best values \\
+\midrule
+Logistic regression & C, class\_weight (10) & C = 1, no class weight \\
+kNN & n\_neighbors, weights, p (24) & k = 3, distance weights, p = 1 \\
+SVM & C, gamma, kernel, class\_weight (30) & C = 10, gamma = 0.1, RBF kernel \\
+Decision tree & max\_depth, min\_samples\_leaf, min\_samples\_split, criterion, class\_weight (144) & no max depth, min\_samples\_leaf = 4, min\_samples\_split = 10, gini \\
+Random forest & n\_estimators, max\_depth, max\_features, min\_samples\_leaf, class\_weight (48) & 200 trees, max\_depth = 15, max\_features = sqrt, min\_samples\_leaf = 3, balanced \\
+Bagging SVM & n\_estimators, max\_samples, C (8) & 10 SVMs, max\_samples = 1.0, C = 10 \\
+Bagging tree & n\_estimators, max\_samples, max\_depth (6) & 10 trees, max\_samples = 1.0 \\
+MLP & hidden\_layer\_sizes, alpha (16) & 1 hidden layer of 100 neurons, alpha = 0.01 \\
+\bottomrule
+\end{tabular}
+\caption{Hyperparameter search with GridSearchCV (5 folds, macro-F1).}
+\label{tab:hyper}
+\end{table}
+
+We also tested three automatic feature selection methods from LAB 4, inside the pipeline and on the 21 features, with a logistic regression: SelectKBest (best $k = 16$), RFE (16 features) and an L1 penalty (14 features).
+
+\paragraph{Selection rule.} Before looking at the test set, we fixed a simple rule: we select the model with the best macro-F1 among the models with a pathological recall of at least 85\% in cross-validation.
+
+\section{Results}
+
+\subsection{Baseline}
+Table~\ref{tab:baseline} shows the baseline results in cross-validation. The dummy model has 0.78 accuracy but finds no pathological case, which confirms that accuracy is not enough. The logistic regression is much better (macro-F1 0.792). With \texttt{class\_weight = "balanced"}, it finds more pathological cases (recall 0.843 instead of 0.750), but it makes more errors on the normal exams, so the macro-F1 goes down a little.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccc}
+\toprule
+Model (5-fold CV, train set) & Accuracy & Macro-F1 & Balanced acc. & Path. recall \\
+\midrule
+Dummy (most frequent) & 0.779 & 0.292 & 0.333 & 0.000 \\
+Logistic regression, 21 features & 0.888 & 0.779 & 0.769 & 0.714 \\
+Logistic regression balanced, 21 features & 0.864 & 0.781 & 0.850 & 0.850 \\
+Logistic regression, 18 features & 0.893 & 0.792 & 0.780 & 0.750 \\
+Logistic regression balanced, 18 features & 0.860 & 0.776 & 0.846 & 0.843 \\
+\bottomrule
+\end{tabular}
+\caption{Baseline results (week 2). The reference baseline is the logistic regression with 18 features.}
+\label{tab:baseline}
+\end{table}
+
+\paragraph{State of the art.} Hoodbhoy et al. \cite{hoodbhoy2019} used the same UCI dataset and compared ten models. Their best model (XGBoost) reached about 92\% recall and more than 92\% precision on the pathological class. Their split and protocol are different from ours, so we use it only as an order of magnitude.
+
+\subsection{Comparison of the models in cross-validation}
+Table~\ref{tab:cv} and Figure~\ref{fig:cv} compare all the models on the same 5 folds. All the tuned models beat the baseline. The random forest is the best on macro-F1 (0.889) and on pathological recall (0.914). The ensembles (soft voting 0.872, bagging tree 0.866) are good but do not beat it. The MLP reaches 0.866, the same level as the bagging tree.
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lcccccc}
+\toprule
+Model & Accuracy & Macro-F1 & Bal. acc. & Path. recall & Train F1 & Gap \\
+\midrule
+Random forest & 0.935 & \textbf{0.889} & 0.892 & \textbf{0.914} & 0.968 & 0.080 \\
+Soft voting (ensemble) & 0.931 & 0.872 & 0.843 & 0.864 & 0.969 & 0.097 \\
+MLP (week 4) & 0.929 & 0.866 & 0.850 & 0.850 & 0.990 & 0.123 \\
+Bagging tree & 0.928 & 0.866 & 0.837 & 0.850 & 0.938 & 0.073 \\
+SVM & 0.926 & 0.862 & 0.845 & 0.829 & 0.970 & 0.107 \\
+Decision tree (tuned) & 0.917 & 0.858 & 0.846 & 0.821 & 0.931 & 0.074 \\
+Bagging SVM & 0.922 & 0.850 & 0.822 & 0.814 & 0.969 & 0.119 \\
+Decision tree (default) & 0.912 & 0.847 & 0.848 & 0.843 & 0.998 & 0.151 \\
+kNN & 0.915 & 0.844 & 0.828 & 0.829 & 0.998 & 0.154 \\
+Logistic regression (baseline) & 0.893 & 0.792 & 0.780 & 0.750 & 0.816 & 0.024 \\
+Dummy & 0.779 & 0.292 & 0.333 & 0.000 & 0.292 & 0.000 \\
+\bottomrule
+\end{tabular}
+\caption{Cross-validation results on the train set (mean of 5 folds). Gap = train macro-F1 $-$ validation macro-F1.}
+\label{tab:cv}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{cv_models.png}
+\caption{Macro-F1 and pathological recall in cross-validation. The dashed line is our recall target (0.85).}
+\label{fig:cv}
+\end{figure}
+
+\paragraph{Feature selection.} The three automatic methods give almost the same result as the baseline: macro-F1 of 0.798 (L1), 0.794 (SelectKBest) and 0.794 (RFE), against 0.792. So our 18 features were already a good choice and we did not use automatic selection for the final models.
+
+\paragraph{Applying the selection rule.} The models with a pathological recall of at least 85\% are the random forest, the soft voting, the bagging tree and the MLP. Among them, the random forest has the best macro-F1, so it is our selected model (+0.096 macro-F1 compared to the baseline).
+
+\subsection{Overfitting, underfitting and imbalance}
+\begin{itemize}
+  \item Overfitting: kNN ($k = 3$) and the default decision tree have a train macro-F1 of 0.998 but only 0.84--0.85 in validation (gap of 0.15). They learn the training set by heart. Limiting the depth and the leaf size (tuned tree, random forest) reduces the gap. The MLP has a larger gap (0.123) than the random forest (0.080), even with the regularisation alpha.
+  \item Underfitting: the logistic regression has a small gap (0.024) but also the lowest scores (0.816 on the train set). A linear model is too simple for this problem.
+  \item Imbalance: the stratified split and folds keep 8\% of pathological exams everywhere, the metrics give the same weight to each class, and the selected random forest uses \texttt{class\_weight = "balanced"}.
+\end{itemize}
+
+\subsection{Final evaluation on the test set}
+In week 4 we used the test set for the first and only time. Each model was trained on the whole train set (1,690 exams) and tested on the 423 test exams (Table~\ref{tab:test}).
+
+\begin{table}[H]
+\centering
+\small
+\begin{tabular}{lccccc}
+\toprule
+Model (test set) & Accuracy & Macro-F1 & Bal. acc. & Path. recall & Path. precision \\
+\midrule
+Dummy & 0.780 & 0.292 & 0.333 & 0.000 & 0.000 \\
+Logistic regression (baseline) & 0.887 & 0.784 & 0.756 & 0.771 & 0.900 \\
+MLP neural network & 0.927 & 0.864 & 0.836 & 0.857 & 0.909 \\
+\textbf{Random forest (selected)} & \textbf{0.931} & \textbf{0.881} & \textbf{0.869} & \textbf{0.914} & \textbf{0.914} \\
+\bottomrule
+\end{tabular}
+\caption{Final results on the test set (423 exams: 330 normal, 58 suspect, 35 pathological).}
+\label{tab:test}
+\end{table}
+
+The random forest is the best model on every metric. Its macro-F1 is 0.881 on the test set and 0.889 in cross-validation, and its pathological recall is 0.914 in both cases. These values are very close, so our cross-validation estimate was reliable and the model does not overfit too much. Compared to the baseline, the macro-F1 improves by about 0.10, and the recall target of 85\% is reached on new data.
+
+\paragraph{Errors of the model.} Figure~\ref{fig:cm} shows the confusion matrix of the random forest on the test set.
+\begin{itemize}
+  \item 32 of the 35 pathological exams are found (recall 0.91). But 2 pathological exams are predicted normal: this is the most serious error, because the doctor would not be alerted.
+  \item The suspect class is the hardest: 15 of the 58 suspect exams are predicted normal (recall 0.72, F1 0.77). This class is between normal and pathological, so its limits are not clear, even for experts.
+  \item 10 normal exams are predicted suspect or pathological. These are false alarms, which are less serious.
+\end{itemize}
+The MLP makes more serious errors: it finds 30 of the 35 pathological exams and predicts 4 of them as normal.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.5\textwidth]{confusion_rf.png}
+\caption{Confusion matrix of the random forest on the test set (counts and \% of each true class).}
+\label{fig:cm}
+\end{figure}
+
+\subsection{Most important features and practical use}
+The random forest gives an importance score for each feature (Figure~\ref{fig:importance}). The most important ones are ASTV, ALTV and Median, followed by AC, the variability features and DP. This makes sense, because abnormal variability, few accelerations and prolonged decelerations are known warning signs on a CTG.
+
+The random forest predicts one exam in about 0.07 ms and the saved model is about 3 MB, so it could easily be used in real time next to a CTG machine.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.58\textwidth]{importance_rf.png}
+\caption{The 10 most important features of the random forest.}
+\label{fig:importance}
+\end{figure}
+
+\section{Discussion and conclusion}
+
+\subsection{Conclusion}
+We wanted a model that helps doctors to detect babies in danger from the CTG. Our random forest finds 91\% of the pathological cases on new data, with a macro-F1 of 0.881, much better than the baseline (0.784). Both objectives fixed in week 1 are reached. The neural network (MLP), our algorithm outside the course, works well (macro-F1 0.864) but does not beat the random forest and overfits more, which agrees with Grinsztajn et al. \cite{grinsztajn2022} for small tabular data.
+
+\subsection{Limitations}
+\begin{itemize}
+  \item Small test set: there are only 35 pathological exams in the test set, so one error changes the recall by about 3\%.
+  \item Methodological points: the 18 features were first chosen on the whole dataset (we checked in week 4 that the choice is the same with the train set only), and the same folds were used to tune and to compare the models, so the cross-validation scores are a bit optimistic. The small difference with the test set (0.889 vs 0.881) shows that this effect is small. A nested cross-validation would fix it completely.
+  \item One data source: all the exams come from the same source (University of Porto). The model must be tested on data from other hospitals before any real use.
+  \item Label noise: the labels are expert opinions and some identical exams have different labels.
+  \item Remaining errors: 2 pathological exams are still predicted normal, which is not acceptable for a tool used alone.
+\end{itemize}
+
+\subsection{Next steps}
+\begin{itemize}
+  \item Lower the decision threshold for the pathological class to miss fewer cases, and accept more false alarms.
+  \item Test the model on CTG data from other hospitals (external validation).
+  \item Try gradient boosting (for example XGBoost, the best model in \cite{hoodbhoy2019}) and use a nested cross-validation.
+  \item Explain each prediction to the doctor (which features pushed the model to raise an alert).
+\end{itemize}
+
+\section{Use of AI}
+We used AI assistants (Claude and ChatGPT) as helpers, as allowed by the project rules, and we declared it in the folder \texttt{ai-governance/} of our repository. \texttt{PROMPT\_LOG.md} lists the main prompts (choice of the dataset, metrics, code, feature choice, model selection, neural network and final evaluation) and what we checked each time. \texttt{AI\_AUDIT.md} lists 6 problems that we found in the AI answers and how we fixed them, for example the duplicates removed before dropping \texttt{CLASS} (2 duplicates were missed), comments that did not match the outputs, a code that crashed, and the feature choice done before the split. Every number in this report was run and checked in Google Colab and compared with the notebook outputs.
+
+\section{Reproducibility and team organisation}
+All the code is in our GitHub repository (link on the first page). The final notebook is \path{notebooks/CTG_week2-4_final.ipynb}: it can be opened in Google Colab and run from the beginning to the end (about 10 minutes). The data is downloaded with \texttt{ucimlrepo}, the clean dataset is in \texttt{data/}, and the packages are listed in \texttt{requirements.txt}. We fixed \texttt{random\_state = 42} everywhere, so the results are the same at each run.
+
+\paragraph{Team organisation.} We chose the topic and wrote the specification together (week 1). Week 2 (data analysis and baseline) was done by Linda ING, week 3 (models, tuning and ensembles) by Laureline JOUSSET, and week 4 (neural network and final evaluation) by Lut\`ece HECKEL. We met every week and we all reviewed each other's work.
+
+\begin{thebibliography}{9}
+
+\bibitem{uci_ctg}
+D.~Campos and J.~Bernardes. \emph{Cardiotocography} [Dataset]. UCI Machine Learning Repository, 2000. \url{https://doi.org/10.24432/C51S4N}
+
+\bibitem{sisporto}
+D.~Ayres-de Campos, J.~Bernardes, A.~Garrido, J.~Marques-de-S\'a and L.~Pereira-Leite. SisPorto 2.0: a program for automated analysis of cardiotocograms. \emph{Journal of Maternal-Fetal Medicine}, 9(5):311--318, 2000.
+
+\bibitem{hoodbhoy2019}
+Z.~Hoodbhoy, M.~Noman, A.~Shafique, A.~Nasim, D.~Chowdhury and B.~Hasan. Use of machine learning algorithms for prediction of fetal risk using cardiotocographic data. \emph{International Journal of Applied and Basic Medical Research}, 9(4):226--230, 2019. \url{https://doi.org/10.4103/ijabmr.IJABMR_370_18}
+
+\bibitem{breiman1996}
+L.~Breiman. Bagging predictors. \emph{Machine Learning}, 24(2):123--140, 1996.
+
+\bibitem{breiman2001}
+L.~Breiman. Random forests. \emph{Machine Learning}, 45(1):5--32, 2001.
+
+\bibitem{rumelhart1986}
+D.~E.~Rumelhart, G.~E.~Hinton and R.~J.~Williams. Learning representations by back-propagating errors. \emph{Nature}, 323:533--536, 1986.
+
+\bibitem{grinsztajn2022}
+L.~Grinsztajn, E.~Oyallon and G.~Varoquaux. Why do tree-based models still outperform deep learning on typical tabular data? In \emph{Advances in Neural Information Processing Systems (NeurIPS 2022), Datasets and Benchmarks Track}, 2022.
+
+\bibitem{sklearn}
+F.~Pedregosa et al. Scikit-learn: Machine learning in Python. \emph{Journal of Machine Learning Research}, 12:2825--2830, 2011.
+
+\end{thebibliography}
+
+\end{document}
